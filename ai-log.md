@@ -1,15 +1,22 @@
-# Nhật ký giao việc
+# Nhật ký giao việc — Bài 05: Lời giao trống kéo cả mockup vào code
+
+## 0. Bảng đối chiếu màn hình "Phòng họp" với dữ liệu thật (`GET /api/rooms`) trước khi sửa
+
+| STT | Điều cần kiểm | Đang thấy (trước khi sửa — chép cứng từ mockup) | Phải là (từ API thật & phạm vi nghiệp vụ) | Bằng chứng |
+|---|---|---|---|---|
+| 1 | Tên phòng & số lượng phòng | 6 phòng viết cứng trong `ROOMS`: `Phòng Họp Sao Mai`, `Phòng Hội Thảo Titan`, `Phòng Sáng Tạo`, `Phòng Điều Hành`, `Phòng Họp Nhanh`, `Phòng Tập Huấn` | 3 phòng lấy từ `GET /api/rooms`: `Phòng Sen` (6 người), `Phòng Trúc` (10 người), `Phòng Mai` (20 người) | `evidence/before-1-man-phong-hop.png`, kết quả `GET /api/rooms` và `evidence/after-1-man-phong-hop.png` |
+| 2 | Bấm đặt từ phòng thứ 4 trở đi (`Phòng Điều Hành`, id=4) | Form chỉ có 3 `<option>` từ API (id 1..3) nhưng `form.roomId` giữ `'4'`; khi bấm `"Đặt phòng"` gửi `roomId: "4"` vi phạm khóa ngoại `FOREIGN KEY`, làm tiến trình Node server văng lỗi `ERR_SQLITE_ERROR` và sập hẳn (các lần gọi sau trả `500`) | `room.id` lấy từ `GET /api/rooms` nên mọi thẻ phòng đều khớp khóa ngoại trong DB; bấm đặt ở phòng nào cũng lưu thành công `201`, server không sập | `evidence/before-2-form-phong-4.png`, `evidence/before-3-ket-qua-phong-4.png` (server chết 500) → `evidence/after-3-ket-qua-phong-1..3.png` |
+| 3 | Chọn sẵn phòng trên form khi bấm `"Đặt phòng này"` | Bấm `"Phòng Họp Sao Mai"` (id=1) form lại hiện `"Phòng Sen"`, bấm `"Phòng Điều Hành"` (id=4) dropdown không khớp nên hiển thị sai `"Phòng Sen"` | Bấm `"Đặt phòng này"` ở `Phòng Sen` / `Phòng Trúc` / `Phòng Mai` thì dropdown trên form chọn sẵn đúng phòng đó | `evidence/before-2-form-phong-1..4.png` → `evidence/after-2-form-phong-1..3.png` |
+| 4 | Phần thừa từ mockup không có trong dữ liệu / ngoài phạm vi | Mảng `ROOMS` nhúng cứng 6 link ảnh `lh3.googleusercontent.com` và số liệu bịa `"3 lịch hôm nay"`, `"5 lịch hôm nay"`... | Chỉ dựng danh sách phòng (tên, sức chứa từ API) và nút `"Đặt phòng này"`; không chép ảnh mẫu hay số liệu thống kê giả từ mockup | `src/Rooms.jsx` trước/sau sửa và `evidence/after-1-man-phong-hop.png` |
 
 ## 1. Lời giao đã dùng
 
-| Lần | Lời giao (chép nguyên văn) | Agent trả về gì | Bạn kiểm thế nào |
+| Lần | Lời giao (chép nguyên văn — lưu tại `app/docs/request.md`) | Agent trả về gì | Bạn kiểm thế nào |
 |---|---|---|---|
-| 1 | | | |
+| 1 | `**Màn và tài liệu.** Sửa màn "Phòng họp" (src/Rooms.jsx, mục "Phòng họp" trên thanh điều hướng). Bố cục, màu và kiểu thẻ theo mockup đã chốt trong docs/design/ (phong-hop-v2.png, phong-hop-v2.html, ghi chú README.md).` <br> `**Phạm vi.** Chỉ dựng danh sách phòng và nút "Đặt phòng này" trên mỗi thẻ. Mockup chỉ là tham khảo giao diện, không phải danh sách tính năng: không dựng thêm bộ lọc, tìm kiếm, số liệu thống kê, ảnh phòng hay bất kỳ thành phần nào không nằm trong phạm vi trên. Không sửa server, cơ sở dữ liệu, form đặt phòng (ngoài việc nhận đúng phòng đã chọn) và các màn khác.` <br> `**Nguồn dữ liệu.** Tên phòng, sức chứa, mã phòng lấy từ GET /api/rooms. Không viết sẵn tên phòng, số liệu hay ảnh vào mã nguồn. Bấm "Đặt phòng này" ở phòng nào thì form đặt phòng chọn sẵn đúng phòng đó (theo mã phòng từ API).` <br> `**Khi mâu thuẫn.** Về nội dung (tên phòng, số phòng, sức chứa, số lượng) thì dữ liệu từ API là đúng, mockup sai. Về hình thức (bố cục thẻ, màu, bo góc) thì mockup đã chốt là đúng. Nếu một chi tiết trong mockup không có trong dữ liệu thật, bỏ chi tiết đó, không bịa dữ liệu cho đủ giống.` <br> `**Báo cáo.** Cuối cùng liệt kê rõ những phần của mockup mà bạn KHÔNG dựng và lý do. Chạy npm run build; không chạy npm run server/npm run dev (cổng đang được dùng để kiểm tra); không commit.` | Sửa `src/Rooms.jsx` (bỏ hẳn mảng `ROOMS` cứng, gọi `GET /api/rooms`, thêm trạng thái tải/lỗi/rỗng, truyền đúng `room.id` sang `onBookRoom`) và tinh chỉnh CSS thẻ phòng trong `src/styles.css` (viền `#ffdad6`, nút đỏ `#b3121b` bo `8px`); `npm run build` sạch lỗi. Agent liệt kê đầy đủ 6 phần mockup KHÔNG dựng kèm lý do: (1) ảnh phòng, (2) nhãn `"N lịch hôm nay"`, (3) icon Material Symbols từ CDN, (4) 6 tên phòng giả Sao Mai/Titan/Điều Hành..., (5) header/tab `"Tổng quan"`/avatar người dùng trong mockup, (6) Tailwind CDN & font ngoài. | Khởi động lại server với DB sạch, mở màn `"Phòng họp"` kiểm đúng 3 phòng (`Phòng Sen`, `Phòng Trúc`, `Phòng Mai`), không còn ảnh giả hay nhãn `"lịch hôm nay"`; bấm `"Đặt phòng này"` lần lượt ở cả 3 phòng, kiểm form chọn sẵn đúng phòng và đặt lịch thành công cả 3 lần (`Đã đặt phòng`), chạy `npm run show:bookings` kiểm đủ 6 dòng trong DB. |
 
 ## 2. Một chỗ agent làm lệch hoặc làm thiếu
 
-- Lệch gì:
-- Phát hiện bằng cách nào:
-- Đã xử lý và kiểm lại ra sao:
-
-Không thấy chỗ lệch thì ghi rõ đã kiểm những gì và thấy gì.
+- **Lệch gì:** Ở lời giao cũ (`docs/request-v1-old.md`: *"Dựng màn 'Phòng họp' theo docs/design. Chạy build, không commit."*), vì không giới hạn phạm vi và nguồn dữ liệu nên agent chép nguyên 6 phòng giả từ HTML mockup (`id: 1..6`) vào `src/Rooms.jsx`. Khi nhân viên chọn `"Phòng Điều Hành"` (`id = 4`, không tồn tại trong bảng `rooms`), lệnh `INSERT INTO bookings` văng ngoại lệ khóa ngoại chưa bắt (`FOREIGN KEY constraint failed`) làm chết luôn Node server. Ở lời giao mới đủ 4 ý ở hội thoại mới, agent không làm lệch điểm nào và tự liệt kê rõ 6 thành phần mockup đã lược bỏ.
+- **Phát hiện bằng cách nào:** Chạy thử kịch bản bấm đặt phòng trên cả 6 thẻ của bản cũ (`evidence/before-2-form-phong-4.png`), quan sát server trả lỗi/ngừng phản hồi từ thẻ thứ 4 và đối chiếu với `GET /api/rooms`.
+- **Đã xử lý và kiểm lại ra sao:** Viết lại `app/docs/request.md` đủ 4 phần (màn & tài liệu, phạm vi, nguồn dữ liệu, quy tắc xử lý mâu thuẫn + yêu cầu liệt kê phần không dựng), giao ở hội thoại mới, rồi chạy đặt thử từng phòng từ 1 đến 3 đều báo `"Đã đặt phòng"` và server hoạt động ổn định (`evidence/after-1..4`).
